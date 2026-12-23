@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shelf Improvement</title>
+<meta name="description" content="A one-button game on a bookshelf that rearranges itself where you die.">
+<meta property="og:title" content="Shelf Improvement">
+<meta property="og:description" content="Die, and a hundred copies of you try the same jump while the shelf rearranges itself.">
+<meta property="og:image" content="https://ayazai.github.io/shelf-improvement/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+/*FONTS*/
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#e79d98;color:#1d1526;font:500 18px/1.4 "Alegreya Sans",sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+h1,h2,.big{font-family:"Abril Fatface",serif;font-weight:400;line-height:1}
+button{font:800 18px/1 "Alegreya Sans",sans-serif;min-height:46px;padding:0 20px;border:0;border-radius:6px;background:#fff;color:#1d1526;cursor:pointer}
+button.go{background:#e2331f;color:#fff;font-size:22px;min-height:56px;padding:0 34px}
+button:focus-visible{outline:3px solid #1d1526;outline-offset:3px}
+.panel{position:fixed;display:none}
+#top{position:fixed;top:max(14px,env(safe-area-inset-top));left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+[data-film] #mute{display:none}
+#top button{pointer-events:auto;min-height:44px;font-size:16px;padding:0 14px}
+#tally{background:#fdf8ee;border-top:9px solid #e2331f;padding:5px 14px 6px;border-radius:2px;display:flex;gap:8px;align-items:baseline;box-shadow:0 3px 0 rgba(90,20,40,.25)}
+#tally .big{font-size:clamp(30px,2.6vw,50px)}#unit{font-size:clamp(18px,1.4vw,27px)}
+body[data-mode=title] #tally,body[data-mode=end] #top{visibility:hidden}
+[data-mode=title] #title{display:block}
+#title{left:0;right:0;top:11vh;text-align:center;padding:0 16px;pointer-events:none}
+#title>*{pointer-events:auto}
+#title h1{font-size:clamp(46px,9.4vw,136px);letter-spacing:-.01em}
+#title p{font-size:clamp(18px,1.9vw,25px);max-width:34em;margin:.5em auto .9em}
+#moods{display:inline-flex;gap:4px;align-items:center;margin-left:14px;vertical-align:middle}
+#moods button[aria-pressed=true]{background:#1d1526;color:#fff}
+[data-mode=dying] #slip{display:block}
+#slip{left:16px;bottom:max(3.5vh,14px);width:clamp(250px,25vw,520px);background:#fdf8ee;border-top:10px solid #e2331f;border-radius:3px;padding:14px 20px 16px;box-shadow:0 6px 0 rgba(90,20,40,.25);pointer-events:none;min-height:148px}
+#why{font-weight:800;font-size:clamp(21px,1.75vw,34px);line-height:1.15}
+#nums{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:4px 0 2px;min-height:62px}
+#nums .big{font-size:clamp(58px,5vw,100px)}
+#from{color:#8d7f86}#to{color:#1d1526}
+#slip[data-step="1"] #from{color:#1d1526}
+#arrow{width:34px;height:20px;visibility:hidden}
+#slip[data-step="2"] #arrow{visibility:visible}
+#slip[data-step="0"] #nums,#slip[data-step="1"] #arrow,#slip[data-step="1"] #to{display:none}
+#of{font-size:clamp(19px,1.5vw,29px);line-height:1.2;flex-basis:100%}
+#fix{font-size:clamp(19px,1.5vw,29px);line-height:1.2;min-height:1.4em}
+[data-mode=end] #end{display:grid}
+#end{inset:0;place-items:center;overflow:auto;background:rgba(231,157,152,.72);padding:20px 16px}
+#end>div{width:min(820px,100%);background:#fdf8ee;border-top:14px solid #e2331f;border-radius:4px;padding:26px clamp(18px,4vw,40px) 30px;box-shadow:0 10px 0 rgba(90,20,40,.25)}
+#end h2{font-size:clamp(36px,6vw,60px);margin-bottom:.3em}
+#shelfpic{width:100%;display:block;margin:18px 0 20px}
+#reads p{font-size:21px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row button:not(.go){background:#1d1526;color:#fff}
+@media(max-aspect-ratio:1){#slip{left:12px;width:calc(100vw - 24px)}#of{flex-basis:auto;max-width:7.2em}}
+@media(max-width:640px){#moods{display:flex;justify-content:center;margin:12px 0 0}#title{top:13vh}#title p br{display:none}#slip{padding:12px 14px}.row button{width:100%}}
+@media(max-height:480px){#title{top:4vh}#title h1{font-size:48px}#title p{margin:.3em auto .5em}#slip{min-height:0;padding:6px 14px 8px}#of{font-size:16px}#why{font-size:17px}#nums .big{font-size:36px}#nums{min-height:38px}#fix{display:none}}
+</style>
+</head>
+<body data-mode="loading">
+<canvas id="stage" aria-label="A bookworm running along the top of a bookshelf"></canvas>
+<div id="top"><div id="tally"><span class="big" id="count">0</span><span id="unit">deaths</span></div><button id="mute" aria-pressed="false">Sound on</button></div>
+<main id="title" class="panel">
+  <h1>Shelf Improvement</h1>
+  <p id="pitch">Die, and a hundred copies of you try the same jump<br> while the shelf rearranges itself. Hold to jump higher.</p>
+  <button class="go" id="start">Start</button>
+  <div id="moods" role="group" aria-label="How the shelf treats you"><button data-mood="kind" aria-pressed="false">Kind</button><button data-mood="fair" aria-pressed="true">Fair</button><button data-mood="mean" aria-pressed="false">Mean</button></div>
+</main>
+<div id="slip" class="panel" data-step="0"><div id="why"></div>
+  <div id="nums"><span class="big" id="from"></span><svg id="arrow" viewBox="0 0 34 20" aria-hidden="true"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#e2331f" stroke-width="4"/></svg><span class="big" id="to"></span><span id="of"></span></div>
+  <div id="fix"></div></div>
+<section id="end" class="panel"><div>
+  <h2 id="head"></h2><div id="reads"></div>
+  <canvas id="shelfpic" role="img"></canvas>
+  <div class="row"><button class="go" id="again">Next shelf</button><button id="copy">Copy a link to this shelf</button><button id="save">Save the picture</button></div>
+</div></section>
+<script>/*GAME*/</script>
+</body>
+</html>
